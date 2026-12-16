@@ -1,47 +1,34 @@
-# 🛡️ Neon Ad Blocker
+# Neon Next Gen Ad Blocker
 
+## Folder layout
 
-**Neon Ad Blocker** is an all-in-one, privacy-first content blocker backed by trusted community filter lists (including **FMHY**), built to eliminate ads and trackers without breaking the sites you rely on.
+```
+neon-ad-blocker/
+├─ manifest.json          Extension definition (load this folder in Chrome)
+├─ icons/                 Toolbar and page icons
+├─ rules/
+│  └─ rules.json          Built-in ad block rules
+└─ src/
+   ├─ background/         Service worker: rules, pop-up closing, DNS, VPN, site scan
+   │  ├─ background.js    Main worker (loads the other files in this folder)
+   │  ├─ api-bg.js        API settings
+   │  ├─ vpn-bg.js        VPN / proxy
+   │  └─ diag-bg.js       "Why isn't this site working?" scan and site fixes
+   ├─ content/            Runs inside web pages
+   │  ├─ content.js       Hiding, smart blocking, element hider
+   │  └─ page.js          Page-level pop-up and script guards
+   ├─ shared/             Used by more than one part
+   │  ├─ errors.js  domains.js  extras.js  crypto.js  vpn.js
+   ├─ popup/              Toolbar popup (popup.html, popup.js, diag.js)
+   ├─ admin/              Settings page (admin.html, admin.js, update.js, live.js, dash.js)
+   └─ blocked/            "Site blocked" page
+```
 
----
+## Install
+1. Unzip. You get one folder called `neon-ad-blocker`.
+2. Open `chrome://extensions`, turn on Developer mode, press **Load unpacked**, and choose that folder
+   (the one that contains `manifest.json`).
 
-## ✨ Key Features
-
-* **📡 Live Request Monitor:** Inspect every outgoing network request in real time. Easily pinpoint and block specific trackers, scripts, or ads without accidentally breaking page functionality.
-* **🎛️ Granular Blocking Controls:** Take full control over your browsing experience by picking and choosing the exact elements, third-party scripts, and domains you want to block.
-* **🕵️ Advanced Privacy Suite:** Minimize your digital footprint with built-in anti-fingerprinting, tracker stripping, and privacy hardening toggles.
-* **🌐 VPN & Local Proxy Support:** Seamlessly route your traffic through your preferred VPN or local proxy configuration.
-* **🔒 DNS-Level Threat Protection:** Automatically queries **Cloudflare DNS** to verify domain safety and block malicious or phishing sites before they load.
-* **🤝 Community-Driven Filter Lists:** Out-of-the-box support for curated, actively maintained lists (such as **FMHY**) alongside custom rule support.
-
----
-
-## ⚙️ Configuration
-
-* **Live Mode:** Open the extension popup and toggle **Live Mode** to view active domain requests in real time. Click any request to create a custom allow or block rule on the fly.
-* **Filter Lists:** Navigate to **Settings > Filter Lists** to enable or disable community lists (including FMHY) or import your own custom list URLs.
-* **Privacy & DNS:** Enable **Cloudflare DNS Safe-Check** and anti-fingerprinting protections under **Settings > Privacy**.
-
----
-
-## 🤖 AI Disclosure
-
-In the spirit of transparency, AI tools were utilized during the development of this project for:
-* **Filter List Aggregation:** Assisting in compiling, deduplicating, and formatting community-maintained filter lists.
-* **Debugging & Troubleshooting:** Identifying edge cases, resolving rule conflicts, and refining codebase stability.
-* **Documentation:** Drafting and structuring this `README.md`.
-
----
-
-## 🤝 Contributing
-
-Contributions, filter suggestions, and bug reports are welcome! Feel free to open an [Issue](../../issues) or submit a Pull Request.
-
-## 📄 License
-
-Distributed under the MIT License. See `LICENSE` for more information.
-
----
-
-© 2026 Neon Next Generation PTY LTD. All rights reserved.  
-ABN 86 686 080 704
+## Update
+Download the new zip (Settings > Developer > Update extension), unzip it, delete the old extension
+folder's files, put the new `neon-ad-blocker` folder in its place, then press **Reload** on the extension.

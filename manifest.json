@@ -1,0 +1,96 @@
+{
+  "manifest_version": 3,
+  "name": "Neon Next Gen Ad Blocker",
+  "version": "1.7.0",
+  "description": "Blocks ads, trackers and ad pop-ups.",
+  "minimum_chrome_version": "111",
+  "permissions": [
+    "declarativeNetRequest",
+    "storage",
+    "contextMenus",
+    "activeTab",
+    "webNavigation",
+    "alarms",
+    "unlimitedStorage",
+    "declarativeNetRequestFeedback",
+    "webRequest",
+    "proxy",
+    "privacy",
+    "webRequestAuthProvider"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "icons": {
+    "16": "icons/fox16.png",
+    "32": "icons/fox32.png",
+    "48": "icons/fox48.png",
+    "128": "icons/fox128.png"
+  },
+  "background": {
+    "service_worker": "src/background/background.js"
+  },
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "ads",
+        "enabled": true,
+        "path": "rules/rules.json"
+      }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/shared/errors.js",
+        "src/shared/extras.js",
+        "src/shared/domains.js",
+        "src/content/content.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/shared/domains.js",
+        "src/content/page.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    }
+  ],
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16": "icons/fox16.png",
+      "32": "icons/fox32.png",
+      "48": "icons/fox48.png",
+      "128": "icons/fox128.png"
+    }
+  },
+  "options_ui": {
+    "page": "src/admin/admin.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "toggle-site": {
+      "suggested_key": {
+        "default": "Alt+Shift+A"
+      },
+      "description": "Pause or resume on this site"
+    },
+    "hide-element": {
+      "suggested_key": {
+        "default": "Alt+Shift+H"
+      },
+      "description": "Hide something on this page"
+    }
+  }
+}
