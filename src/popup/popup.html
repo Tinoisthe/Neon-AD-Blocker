@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { width: 280px; margin: 0; padding: 16px; background: #070b1a; color: #eef3ff; font: 14px system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 10px; }
+  h1 { font-size: 16px; margin: 0; }
+  #siteName { font-weight: 700; margin: 12px 0 0; overflow-wrap: anywhere; }
+  #status { color: #34d399; margin: 4px 0; }
+  button { width: 100%; padding: 9px; margin-top: 8px; border: 1px solid #243056; border-radius: 10px; background: #111831; color: inherit; font: inherit; cursor: pointer; }
+  #power { background: #34d399; border-color: #34d399; color: #070b1a; font-weight: 700; padding: 12px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <header><img id="logo" src="/icons/fox48.png" width="40" height="40" alt=""><h1>Neon Ad Blocker</h1></header>
+  <p id="siteName"></p>
+  <p id="status" role="status"></p>
+  <p id="count"></p>
+  <button id="power"></button>
+  <select id="vpnPick" aria-label="VPN server" style="width:100%;margin-top:8px;padding:9px;border-radius:10px;background:#111831;color:#eef3ff;border:1px solid #243056"></select>
+  <button id="site"></button>
+  <button id="zap">Hide something on this page</button>
+  <button id="undo">Undo last hide</button>
+  <button id="showAll">Show everything hidden here</button>
+  <button id="snooze">Pause for 10 minutes</button>
+  <button id="hour">Pause for 1 hour</button>
+  <button id="reload">Reload this page</button>
+  <details>
+    <summary style="margin-top:10px;cursor:pointer">Page and tab tools</summary>
+    <button id="overlays">Remove overlays</button>
+    <button id="mute">Mute noisy tabs</button>
+    <button id="dupes">Close duplicate tabs</button>
+    <button id="cleanLink">Copy clean page link</button>
+    <button id="toTop">Scroll to top</button>
+    <button id="muteTab">Mute or unmute this tab</button>
+  </details>
+  <button id="why">Why isn’t this site working?</button>
+  <div id="whyResult" role="status" style="max-height:320px;overflow:auto;overflow-wrap:anywhere;font-size:12px"></div>
+  <button id="admin">Open admin area</button>
+  <p id="brand" style="margin:12px 0 0;font-size:11px;color:#8a97c4;text-align:center"></p>
+  <script src="/src/shared/errors.js"></script>
+  <script src="/src/popup/popup.js"></script>
+  <script src="/src/popup/diag.js"></script>
+  <script src="/src/shared/vpn.js"></script>
+</body>
+</html>

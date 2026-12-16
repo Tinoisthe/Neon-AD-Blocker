@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>Blocked</title>
+<style>
+  body { background: #0d0b2b; color: #eef6ff; font: 16px system-ui, sans-serif; text-align: center; padding: 10vh 16px; }
+  #why { max-width: 520px; margin: 12px auto; padding: 12px 16px; border: 1px solid #3a3670; border-radius: 10px; background: #15123d; overflow-wrap: anywhere; }
+  #actions { display: grid; gap: 8px; max-width: 360px; margin: 16px auto; }
+  button { padding: 10px 14px; border: 1px solid #3a3670; border-radius: 10px; background: #1c1850; color: inherit; font: inherit; cursor: pointer; }
+  button.main { background: #a78bfa; border-color: #a78bfa; color: #0d0b2b; font-weight: 700; }
+  #note { min-height: 1.4em; color: #34d399; }
+</style>
+<body>
+<img src="/icons/fox128.png" alt="" width="96">
+<h1 id="title">Site blocked</h1>
+<p>Neon Ad Blocker stopped <b id="host"></b> from loading.</p>
+<p id="why"></p>
+<div id="actions"></div>
+<p id="note" role="status"></p>
+<p id="brand" style="margin-top:40px;font-size:13px;opacity:.7"></p>
+<script src="/src/shared/errors.js"></script>
+<script src="/src/blocked/blocked.js"></script>

@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"><title>Neon Ad Blocker admin</title>
+<style>
+  :root { --bg: #0a0a12; --side: #101020; --card: #15152a; --line: #2a2a48; --ink: #f1f1fb; --dim: #9c9cc0; --accent: #a78bfa; }
+  @media (prefers-color-scheme: light) { :root { --bg: #f6f6fb; --side: #fff; --card: #fff; --line: #e2e2f0; --ink: #17172b; --dim: #5f5f80; --accent: #6d28d9; } }
+  body { margin: 0; padding: 0 28px 48px 260px; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+  [hidden] { display: none !important; }
+  nav { position: fixed; inset: 0 auto 0 0; width: 232px; box-sizing: border-box; padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; overflow: auto; background: var(--side); border-right: 1px solid var(--line); }
+  nav h1 { font-size: 17px; margin: 0 8px 12px; }
+  nav p { order: -1; margin: 0 0 10px; }
+  nav p input { width: 100%; }
+  nav button { text-align: left; border-color: transparent; background: none; }
+  nav button::before { display: inline-block; width: 26px; content: "•"; }
+  nav button[aria-current] { background: var(--accent); color: var(--side); font-weight: 700; }
+  #title { font-size: 26px; margin: 24px 0 16px; }
+  h2 { font-size: 16px; margin: 16px 0 10px; }
+  main { columns: 2 380px; column-gap: 18px; max-width: 1150px; }
+  section { break-inside: avoid; margin-bottom: 18px; padding: 0 20px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  section[data-page="Live"] { column-span: all; }
+  input, select, button, textarea { font: inherit; max-width: 100%; box-sizing: border-box; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  code { overflow-wrap: anywhere; }
+  ul { padding: 0; max-height: 280px; overflow: auto; }
+  li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  small { color: var(--dim); }
+  #msg { position: fixed; right: 16px; bottom: 16px; z-index: 5; margin: 0; padding: 10px 16px; border-radius: 10px; background: var(--card); border: 1px solid var(--accent); }
+  #msg:empty { display: none; }
+  #liveStats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  #liveStats div { padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--dim); }
+  #liveStats b { display: block; font-size: 24px; color: var(--ink); }
+  #chart { width: 100%; height: 140px; margin-top: 12px; border-bottom: 1px solid var(--line); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; }
+  .live-row { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .live-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .live-row small { display: block; }
+  label:has(input[type=checkbox]) { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 12px; }
+  input[type=checkbox] { appearance: none; flex: none; width: 36px; height: 20px; padding: 0; margin: 0; border-radius: 99px; position: relative; cursor: pointer; }
+  input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim); }
+  input[type=checkbox]:checked { background: var(--accent); }
+  input[type=checkbox]:checked::after { left: 18px; background: var(--card); }
+  @media (max-width: 700px) { body { padding: 0 12px 32px; } nav { position: static; width: auto; margin: 0 -12px; flex-direction: row; flex-wrap: wrap; } }
+  .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 8px; }
+  .tiles div { padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--dim); }
+  .tiles b { display: block; font-size: 24px; color: var(--ink); }
+  #week { display: flex; align-items: flex-end; gap: 8px; height: 140px; text-align: center; font-size: 12px; }
+  #week div { flex: 1; min-width: 0; }
+  #week i { display: block; min-height: 2px; background: var(--accent); border-radius: 4px 4px 0 0; }
+  nav button[data-tab="Dashboard"]::before { content: "⌂"; }
+  nav button[data-tab="Blocking"]::before { content: "⛨"; }
+  nav button[data-tab="Privacy"]::before { content: "◎"; }
+  nav button[data-tab="Appearance"]::before { content: "◐"; }
+  nav button[data-tab="Lists"]::before { content: "☰"; }
+  nav button[data-tab="Live"]::before { content: "∿"; }
+  nav button[data-tab="History"]::before { content: "↺"; }
+  nav button[data-tab="API"]::before { content: "⇄"; }
+  nav button[data-tab="System"]::before { content: "⚙"; }
+  nav button[data-tab="VPN"]::before { content: "◈"; }
+</style>
+</head>
+<body>
+  <h1>Neon Ad Blocker admin</h1>
+  <p id="msg" role="status"></p>
+  <nav></nav>
+
+  <h2>Today</h2>
+  <div id="tiles" class="tiles"></div>
+  <h2>Blocked, last 7 days</h2>
+  <div id="week"></div>
+  <h2>Quick controls</h2>
+  <p><button id="quickPower"></button> <button id="quickUpdate">Update block lists</button> <button id="quickLive">Open live view</button></p>
+  <h2>Recent pop-ups</h2>
+  <ul id="recent"></ul>
+
+  <h2>Your block list addresses</h2>
+  <p>One per line. Each should return plain domains or a hosts file.</p>
+  <textarea id="apiLists" rows="4" style="width:100%" aria-label="Block list addresses" placeholder="https://example.com/list.txt"></textarea>
+  <p><button id="apiLoad">Save and load lists</button></p>
+
+  <h2>Site check API</h2>
+  <p>Add up to 5. Each address needs <code>{domain}</code> and replies with JSON such as <code>{"blocked": true}</code>. Every site you open is sent to all of them, and any one can block it.</p>
+  <div id="checkRows"></div>
+  <p><button id="addCheck">Add check API</button> <button class="apiSave">Save</button></p>
+
+  <h2>Webhook</h2>
+  <p>Add up to 5. Each gets a message when a pop-up is closed.</p>
+  <p><label><input type="checkbox" id="apiBlocked"> Also report blocked ads, with the site name (one summary per time window)</label></p>
+  <p><label>Time window <select id="apiWindow">
+    <option value="1">1 minute</option><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option>
+    <option value="60">1 hour</option><option value="180">3 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option>
+  </select></label></p>
+  <p>Blocked ads are combined into one message per window. The same pop-up or error isn’t repeated inside it.</p>
+  <div id="hookRows"></div>
+  <p><button id="addHook">Add webhook</button> <button class="apiSave">Save</button></p>
+  <p>Keys are stored unencrypted on this computer and left out of backups.</p>
+
+  <h2>API options</h2>
+  <p><label><input type="checkbox" id="evPopups"> Send closed pop-ups</label></p>
+  <p><label><input type="checkbox" id="evErrors"> Send extension errors</label></p>
+  <p><label><input type="checkbox" id="evDaily"> Send a daily summary</label></p>
+  <p><label>Reply field that means blocked <input id="apiField" placeholder="blocked"></label></p>
+  <p><label>Remember check answers for <input id="apiCache" type="number" min="1" max="1440" size="5"> minutes</label></p>
+  <p>Never send these sites to check APIs, one per line:</p>
+  <textarea id="apiSkip" rows="3" style="width:100%" aria-label="Sites never sent to check APIs"></textarea>
+  <p><button class="apiSave">Save</button></p>
+
+  <h2>Try a site check</h2>
+  <p><input id="tryHost" placeholder="example.com" aria-label="Site to check"> <button id="tryRun">Ask my APIs</button></p>
+  <p id="tryResult" style="white-space:pre-line"></p>
+
+  <h2>Webhook deliveries</h2>
+  <ul id="deliveries"></ul>
+
+  <h2>Import and export</h2>
+  <p><button id="apiExport">Download API settings</button></p>
+  <p><label>Import <input type="file" id="apiImport" accept=".json"></label></p>
+  <p>API keys are left out of the file. Webhook addresses are included and can be secret.</p>
+  <p>Telegram, ntfy.sh, Discord and Slack webhook addresses get a readable message.</p>
+
+  <h2>Connection</h2>
+  <p><select id="vpnPick" aria-label="VPN server"></select></p>
+  <p><button id="vpnIp">Check my IP address</button></p>
+  <p id="vpnIpResult"></p>
+  <p>This covers Chrome only, not other apps. You need a proxy server from your VPN provider or your own.</p>
+
+  <h2>Free: Cloudflare WARP</h2>
+  <p>1. Install Cloudflare’s free WARP app.<br>2. In a terminal run <code>warp-cli mode proxy</code>, then <code>warp-cli connect</code>.<br>3. Press the button, then pick it from the VPN menu.</p>
+  <p><button id="vpnWarp">Add Cloudflare WARP</button></p>
+
+  <h2>WireGuard</h2>
+  <p>Chrome can’t open WireGuard tunnels itself. A helper such as <code>wireproxy</code> can run your WireGuard config as a local SOCKS5 proxy. Set it to listen on <code>127.0.0.1:25344</code>.</p>
+  <p><button id="vpnWg">Add local WireGuard proxy</button></p>
+
+  <h2>Servers</h2>
+  <ul id="vpnList"></ul>
+  <p><input id="vpnName" placeholder="Name" aria-label="Name"> <select id="vpnScheme" aria-label="Type"><option value="https">HTTPS</option><option value="socks5">SOCKS5</option><option value="http">HTTP</option></select></p>
+  <p><input id="vpnHost" placeholder="server.example.com" aria-label="Server"> <input id="vpnPort" inputmode="numeric" placeholder="Port" aria-label="Port" size="6"></p>
+  <p><input id="vpnUser" placeholder="Username (optional)" aria-label="Username" autocomplete="off"> <input id="vpnPass" type="password" placeholder="Password" aria-label="Password" autocomplete="new-password"></p>
+  <p><button id="vpnAdd">Add server</button></p>
+  <p>Passwords are stored unencrypted on this computer and left out of backups.</p>
+
+  <h2>Leaks and exceptions</h2>
+  <p><label><input type="checkbox" id="vpnRtc"> Stop WebRTC revealing your address while connected</label></p>
+  <p>Sites that skip the VPN, one per line:</p>
+  <textarea id="vpnBypass" rows="4" style="width:100%" aria-label="Sites that skip the VPN"></textarea>
+  <p><button id="vpnSave">Save exceptions</button></p>
+
+  <h2>Overview</h2>
+  <p id="overview"></p>
+  <p><label>Search all lists <input type="search" id="filter"></label></p>
+
+  <h2>Test a website</h2>
+  <p><input id="testInput" placeholder="example.com" aria-label="Website to test"> <button id="test">Test</button></p>
+  <p id="testResult" role="status"></p>
+
+  <h2>Import a block list</h2>
+  <textarea id="bulk" rows="5" style="width:100%" placeholder="One domain per line" aria-label="Domains to import"></textarea>
+  <p><button id="import">Import domains</button></p>
+
+  <h2>Settings</h2>
+  <p><label><input type="checkbox" id="enabled"> Blocking is on</label></p>
+  <p><label>Auto-close pop-ups <select id="autoClose">
+    <option value="listed">to blocked domains</option>
+    <option value="strict">to other websites, keeping text links you click (strict)</option>
+    <option value="off">never</option>
+  </select></label></p>
+
+  <p><label><input type="checkbox" id="cookies"> Hide common cookie banners</label></p>
+  <p><label><input type="checkbox" id="smartBlock"> Smart blocking: catch new ad pop-ups, click-trap overlays and ad frames that no list knows</label></p>
+  <p><label><input type="checkbox" id="noPrompts"> Stop sites asking to send notifications</label></p>
+  <p><label><input type="checkbox" id="freeCopy"> Allow copying and right-click on sites that block them</label></p>
+  <p><label><input type="checkbox" id="dark"> Dark mode for websites</label></p>
+  <p><label><input type="checkbox" id="noAuto"> Stop videos playing before you interact with a page</label></p>
+  <p><label><input type="checkbox" id="focus"> Focus mode: block the sites below</label></p>
+  <p>Shortcut: Alt+Shift+A pauses or resumes the current site.</p>
+
+  <h2>Privacy and protection</h2>
+  <p><label><input type="checkbox" id="trackers"> Block common trackers</label></p>
+  <p><label><input type="checkbox" id="stripParams"> Remove tracking tags from links (utm, fbclid and similar)</label></p>
+  <p><label><input type="checkbox" id="saver"> Data saver: block images and video</label></p>
+  <p><label><input type="checkbox" id="https"> Upgrade pages to HTTPS</label></p>
+  <p><label><input type="checkbox" id="gpc"> Ask sites not to sell or share my data (Global Privacy Control header)</label></p>
+  <p><label><input type="checkbox" id="noCookies"> Block third-party cookies</label></p>
+  <p><label><input type="checkbox" id="noReferrer"> Hide which page you came from when loading other sites’ content</label></p>
+  <p><label><input type="checkbox" id="noPing"> Block click-tracking pings</label></p>
+  <p><label><input type="checkbox" id="noSocial"> Block social media widgets</label></p>
+  <p><label><input type="checkbox" id="noMiners"> Block crypto miners</label></p>
+  <p><label><input type="checkbox" id="noFrames"> Block all third-party frames (can break videos and payments)</label></p>
+  <p><label><input type="checkbox" id="noFonts"> Block web fonts</label></p>
+
+  <h2>Focus mode sites</h2>
+  <form data-key="focusList"><input placeholder="example.com" aria-label="Distracting site" required> <button>Add</button></form>
+  <ul id="focusList"></ul>
+
+  <h2>Your blocked domains</h2>
+  <form data-key="custom"><input placeholder="example.com" aria-label="Domain to block" required> <button>Block</button></form>
+  <p><button id="copyList">Copy my list</button> <button id="txt">Download my list</button> <button data-clear="custom">Remove all</button></p>
+  <ul id="custom"></ul>
+  <h2>Allowed pop-up sites</h2>
+  <form data-key="allowed"><input placeholder="example.com" aria-label="Site to allow" required> <button>Allow</button></form>
+  <ul id="allowed"></ul>
+  <h2>Paused sites</h2>
+  <form data-key="pausedSites"><input placeholder="example.com" aria-label="Site to pause" required> <button>Pause</button></form>
+  <ul id="pausedSites"></ul>
+  <h2>Hidden page elements</h2>
+  <p><button data-clear="zaps">Show all hidden elements</button></p>
+  <ul id="zaps"></ul>
+  <h2>Blocked images</h2>
+  <p><button id="unblockAll">Unblock all images</button></p>
+  <ul id="images"></ul>
+  <h2>Closed pop-ups</h2>
+  <p id="stats"></p>
+  <button id="clearLog">Clear history</button> <button id="csv">Download history (CSV)</button>
+  <ul id="log"></ul>
+
+  <h2>Activity log</h2>
+  <p><label><input type="checkbox" id="logActivity"> Record activity</label></p>
+  <p><button id="copyActivity">Copy</button> <button id="clearActivity">Clear</button></p>
+  <ul id="activity"></ul>
+
+  <h2>Error log</h2>
+  <p>Repeated errors are grouped into one line with a count.</p>
+  <p><select id="errWhere" aria-label="Error source"><option value="">All sources</option></select> <input type="search" id="errFind" placeholder="Filter errors" aria-label="Filter errors"></p>
+  <p><button id="copyReport">Copy error report</button> <button id="errDownload">Download errors</button> <button id="clearErrors">Clear errors</button> <button id="testError">Test the log</button></p>
+  <ul id="errors"></ul>
+  <h2>Diagnostics</h2>
+  <pre id="diag" style="white-space: pre-wrap"></pre>
+
+  <h2>Save and restore settings</h2>
+  <p><input type="password" id="pass" placeholder="Backup passphrase" aria-label="Backup passphrase" autocomplete="new-password"></p>
+  <p>Type a passphrase to encrypt backups with AES-256. Leave it empty for plain backups. A forgotten passphrase can’t be recovered.</p>
+  <p><button id="saveLocal">Save to local storage</button> <button id="loadLocal">Restore from local storage</button></p>
+  <p><button id="saveCache">Save to cache</button> <button id="loadCache">Restore from cache</button></p>
+  <p><button id="export">Download backup file</button> <label>Restore from file <input type="file" id="file" accept=".json"></label></p>
+  <p>Local storage and cache copies are deleted if you remove the extension. A backup file is kept.</p>
+
+  <script src="/src/shared/errors.js"></script>
+  <p id="saved"></p>
+
+  <h2>DNS protection</h2>
+  <p><label>Check sites with <select id="dns">
+    <option value="off">Off</option>
+    <option value="security">Cloudflare: block malware</option>
+    <option value="family">Cloudflare: block malware and adult content</option>
+  </select></label></p>
+  <p>When on, the name of each site you open is sent to Cloudflare. It checks pages you open, not everything inside them.</p>
+
+  <h2>Secure DNS in Chrome</h2>
+  <p>To filter all of Chrome’s traffic, open Chrome settings, then Privacy and security, Security, Use secure DNS, and paste one of these:</p>
+  <p><code>https://security.cloudflare-dns.com/dns-query</code><br><code>https://family.cloudflare-dns.com/dns-query</code></p>
+
+  <h2>Live connections</h2>
+  <div id="liveStats"></div>
+  <svg id="chart" viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Allowed and blocked requests over the last minute"></svg>
+  <p><small id="liveLegend">Last minute. Red shows blocked requests.</small></p>
+  <p class="bar"><select id="livePage" aria-label="Site"></select>
+    <select id="liveShow" aria-label="Show"><option value="all">All domains</option><option value="third">Third party only</option><option value="blocked">Blocked only</option><option value="tabs">Opened new tabs</option></select>
+    <select id="liveSort" aria-label="Sort"><option value="count">Most requests</option><option value="at">Most recent</option><option value="blocked">Most blocked</option><option value="tabs">Most new tabs</option></select>
+    <select id="liveLimit" aria-label="Rows to load"><option value="25">Load 25</option><option value="30">Load 30</option><option value="35">Load 35</option><option value="40">Load 40</option><option value="45">Load 45</option><option value="50">Load 50</option></select>
+    <input type="search" id="liveFind" placeholder="Filter domains" aria-label="Filter domains">
+    <button id="livePause">Pause</button> <button id="liveCopy">Copy list</button> <button id="liveClear">Clear</button></p>
+  <div id="liveRows"></div>
+  <p><small id="liveNote"></small></p>
+
+  <h2>More block lists</h2>
+  <p>The first six are on by default. Switch any off. Lists are checked every 5 hours and can hold up to 2,000,000 domains.</p>
+  <p><label><input type="checkbox" id="listFmhy"> FMHY filter list (full)</label></p>
+  <p><label><input type="checkbox" id="listFmhyHosts"> FMHY basic hosts</label></p>
+  <p><label><input type="checkbox" id="listFmhyBasic"> FMHY basic domains</label></p>
+  <p><label><input type="checkbox" id="listGenAI"> Stevo’s generative AI blocklist</label></p>
+  <p><label><input type="checkbox" id="listOisd"> OISD big (ads, trackers, malware)</label></p>
+  <p><label><input type="checkbox" id="listBpc"> Bypass Paywalls Clean filter (hides paywall overlays)</label></p>
+  <p><label><input type="checkbox" id="listPhish"> Phishing sites (Phishing Army)</label></p>
+  <p><label><input type="checkbox" id="listMalware"> Malware sites (URLhaus)</label></p>
+  <p><label><input type="checkbox" id="listAds"> Ads and malware hosts (StevenBlack, large)</label></p>
+  <p><label><input type="checkbox" id="listMiners"> Crypto miners (NoCoin)</label></p>
+  <p><button id="updateUnsafe">Update now</button></p>
+  <p id="unsafeStatus"></p>
+
+  <h2>Daily totals</h2>
+  <ul id="daily"></ul>
+  <p><button id="statsCsv">Download CSV</button> <button id="statsClear">Clear totals</button></p>
+  <h2>Most blocked</h2>
+  <ul id="topBlocked"></ul>
+
+  <h2>Health check</h2>
+  <p><button id="health">Run check</button></p>
+  <p id="healthResult" style="white-space:pre-line"></p>
+  <h2>Tools</h2>
+  <p><button id="reloadExt">Restart extension</button> <button id="openShortcuts">Keyboard shortcuts</button> <button id="openExt">Chrome extension page</button></p>
+  <h2>Storage details</h2>
+  <ul id="storageRows"></ul>
+
+  <h2>Profiles</h2>
+  <p><button data-profile="recommended">Recommended</button> <button data-profile="privacy">Extra privacy</button> <button data-profile="reading">Easy reading</button></p>
+  <p>A profile switches its settings on and leaves the others as they are.</p>
+
+  <h2>Active switches</h2>
+  <p id="active"></p>
+
+  <h2>Your own CSS</h2>
+  <textarea id="customCss" rows="6" style="width:100%" placeholder=".annoying-box { display: none !important; }" aria-label="Custom CSS"></textarea>
+  <p><button id="saveCss">Save CSS</button></p>
+
+  <h2>Storage used</h2>
+  <p id="usage"></p>
+
+  <h2>Developer mode</h2>
+  <p><label><input type="checkbox" id="devMode"> Developer mode</label></p>
+  <p>Adds a Developer page with build details, list sources, rules, a storage viewer and a rule tester, and records more detail in the activity log.</p>
+
+  <h2>Reset</h2>
+  <p><button id="reset">Reset everything</button></p>
+
+  <h2>Developer options</h2>
+  <p><label><input type="checkbox" id="devLogBlocked"> Log every blocked request to the activity log (can be busy)</label></p>
+
+  <h2>Performance</h2>
+  <pre id="devPerf" style="white-space: pre-wrap"></pre>
+  <p><button id="devPerfRefresh">Measure now</button></p>
+
+  <h2>Scheduled tasks</h2>
+  <ul id="devAlarms"></ul>
+
+  <h2>Build information</h2>
+  <pre id="devInfo" style="white-space: pre-wrap"></pre>
+  <p><button id="devCopy">Copy build information</button></p>
+
+  <h2>Update extension</h2>
+  <p id="updVersion"></p>
+  <p><label>Update address<br><input id="updUrl" type="url" style="width:100%" placeholder="https://github.com/you/repo  or  https://example.com/update.json  or a .zip link"></label></p>
+  <p><button id="updCheck">Check for update</button> <button id="updDownload" hidden>Download latest</button> <button id="updExt">Open chrome://extensions</button></p>
+  <p id="updResult" role="status" style="overflow-wrap:anywhere"></p>
+  <details><summary>What addresses work</summary>
+    <p>A GitHub repository link (uses its latest release, or the main branch if there is none), a small JSON file like <code>{"version":"1.7.0","url":"https://example.com/neon.zip"}</code>, or a direct link to the zip. The address must start with https://.</p>
+    <p>Chrome does not let an extension replace its own files. After downloading, unzip it, replace your old extension folder with the new neon-ad-blocker folder (delete the old files first so none are left behind), then press Reload on the extension. The zip is only offered if it is this extension.</p>
+  </details>
+
+  <h2>Block list sources</h2>
+  <ul id="devLists"></ul>
+
+  <h2>Dynamic rules</h2>
+  <p>Long lists of domains are shortened to a preview.</p>
+  <p><button id="devRules">Load rules</button></p>
+  <pre id="devRulesOut" style="white-space: pre-wrap; max-height: 320px; overflow: auto"></pre>
+
+  <h2>Storage inspector</h2>
+  <p><select id="devKey" aria-label="Storage key"></select> <button id="devView">View</button> <button id="devRefresh">Refresh keys</button></p>
+  <pre id="devStoreOut" style="white-space: pre-wrap; max-height: 320px; overflow: auto"></pre>
+  <p><textarea id="devEditBox" rows="5" style="width:100%" placeholder="Press View to load a value here, edit the JSON, then Save value." aria-label="Value as JSON"></textarea></p>
+  <p><button id="devSave">Save value</button></p>
+
+  <h2>Rule tester</h2>
+  <p><input id="devUrl" placeholder="https://example.com/ad.js" aria-label="Address to test" size="30"> <select id="devType" aria-label="Request type"><option>main_frame</option><option>sub_frame</option><option selected>script</option><option>image</option><option>xmlhttprequest</option><option>other</option></select> <button id="devTest">Test</button></p>
+  <p id="devTestOut" style="white-space: pre-line"></p>
+
+  <h2>Developer actions</h2>
+  <p><button id="devUpdate">Force list update</button> <button id="devRebuild">Rebuild rules</button> <button id="devClearLists">Clear downloaded lists</button></p>
+  <p><button id="devBundle">Download debug bundle</button> <button id="devClearErrors">Clear errors and activity</button></p>
+
+  <script src="/src/shared/domains.js"></script>
+  <script src="/src/shared/extras.js"></script>
+  <script src="/src/shared/crypto.js"></script>
+  <script src="/src/admin/admin.js"></script>
+  <script src="/src/admin/update.js"></script>
+  <script src="/src/admin/live.js"></script>
+  <script src="/src/admin/dash.js"></script>
+  <script src="/src/shared/vpn.js"></script>
+</body>
+</html>

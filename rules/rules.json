@@ -1,0 +1,63 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "requestDomains": [
+        "doubleclick.net",
+        "googlesyndication.com",
+        "googleadservices.com",
+        "adservice.google.com",
+        "adsafeprotected.com",
+        "adroll.com",
+        "taboola.com",
+        "outbrain.com",
+        "adnxs.com",
+        "criteo.com",
+        "criteo.net",
+        "amazon-adsystem.com",
+        "pubmatic.com",
+        "rubiconproject.com",
+        "popads.net",
+        "popcash.net",
+        "propellerads.com",
+        "exoclick.com",
+        "a-zzz.com",
+        "smappps.online",
+        "faphouse.com",
+        "aoonos.com",
+        "ey43.com",
+        "runative-syndicate.com",
+        "smartadserver.com",
+        "openx.net",
+        "casalemedia.com",
+        "adform.net",
+        "moatads.com",
+        "mgid.com",
+        "revcontent.com",
+        "adsterra.com",
+        "hilltopads.net",
+        "juicyads.com",
+        "a1w3m3e3.exacdn.com",
+        "rfghjm.org"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame",
+        "script",
+        "image",
+        "xmlhttprequest",
+        "stylesheet",
+        "font",
+        "media",
+        "websocket",
+        "ping",
+        "object",
+        "other"
+      ]
+    }
+  }
+]
