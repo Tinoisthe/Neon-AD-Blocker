@@ -68,8 +68,13 @@
       const tags = [r.third && "third party", r.blocked && `${r.blocked} blocked`, r.tabs && `${r.tabs} new tab(s)`].filter(Boolean);
       const share = (r.count / totalCount * 100).toFixed(r.count / totalCount < 0.1 ? 1 : 0), rate = r.count ? Math.round(r.blocked / r.count * 100) : 0;
       const types = Object.entries(r.types).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, n]) => `${t.replace("_", " ")} ${n}`);
-      info.append(Object.assign(document.createElement("strong"), { textContent: r.host }),
-        Object.assign(document.createElement("small"), { textContent: [`${r.count} requests (${share}% of all)`, rate ? `${rate}% blocked` : "none blocked", ...tags.filter(t => !/blocked$/.test(t)), `last ${ago(r.at)}`, ...types].join(" · ") }));
+      const head = document.createElement("div");
+      head.className = "live-head";
+      head.append(Object.assign(document.createElement("strong"), { textContent: r.host }),
+        ...[r.third && ["third", "third party"], r.blocked && ["blk", `${r.blocked} blocked`], r.tabs && ["tab", `${r.tabs} new tab${r.tabs === 1 ? "" : "s"}`]]
+          .filter(Boolean).map(([c, t]) => Object.assign(document.createElement("span"), { className: "pill " + c, textContent: t })));
+      info.append(head,
+        Object.assign(document.createElement("small"), { textContent: [...(nabCompany(r.host) ? [`${nabCompany(r.host).name}, ${NAB_KIND_LABEL[nabCompany(r.host).kind]}`] : []), `${r.count} requests (${share}% of all)`, rate ? `${rate}% blocked` : "none blocked", `last ${ago(r.at)}`, ...types].join(" · ") }));
       const bar = document.createElement("div");
       bar.title = `${r.host}: ${r.count} requests, ${r.blocked} blocked, ${share}% of all requests`;
       bar.style.cssText = "position: relative; height: 6px; margin-top: 5px; border-radius: 3px; background: var(--line); overflow: hidden";
@@ -77,7 +82,7 @@
         `<i style="position:absolute;inset:0 auto 0 0;width:${Math.min(r.blocked, r.count) / maxCount * 100}%;background:#f87171"></i>`;
       info.append(bar);
       row.append(info, Object.assign(document.createElement("button"), {
-        textContent: custom.includes(r.host) ? "Unblock" : "Block", onclick: () => toggle("custom", r.host, "Blocked") }));
+        textContent: custom.includes(r.host) ? "Unblock" : "Block", className: custom.includes(r.host) ? "" : "danger", onclick: () => toggle("custom", r.host, "Blocked") }));
       if (r.tabs) row.append(Object.assign(document.createElement("button"), {
         textContent: allowed.includes(r.host) ? "Disallow tabs" : "Allow tabs", onclick: () => toggle("allowed", r.host, "Allowed tabs from") }));
       return row;
@@ -91,6 +96,7 @@
   $("liveFind").oninput = () => draw(true);
   $("livePause").onclick = () => {
     paused = !paused;
+    document.body.classList.toggle("live-paused", paused);
     $("livePause").textContent = paused ? "Resume" : "Pause";
     draw(true);
   };

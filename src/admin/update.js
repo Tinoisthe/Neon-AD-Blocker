@@ -4,7 +4,21 @@
   const out = $("updResult"), url = $("updUrl"), get = $("updDownload");
   const mine = chrome.runtime.getManifest();
   $("updVersion").textContent = `Installed: ${mine.name} version ${mine.version}`;
-  store.get("updateUrl").then(s => { url.value = s.updateUrl || ""; });
+  // The update addresses are fixed. You can pick one, but never type or change an address, and anything saved earlier is ignored.
+  const SOURCES = Object.freeze({
+    github: Object.freeze({ label: "GitHub (Tinoisthe/Neon-AD-Blocker)", url: "https://github.com/Tinoisthe/Neon-AD-Blocker" }),
+    neon: Object.freeze({ label: "Neon Next Generation website (zip)", url: "https://neonnextgeneration.com/extensions/neon-ad-blocker.zip" })
+  });
+  const pick = $("updSource");
+  for (const [id, src] of Object.entries(SOURCES)) pick.append(new Option(src.label, id));
+  let source = localStorage.updSource;
+  if (!Object.hasOwn(SOURCES, source)) source = "github";
+  pick.value = source;
+  const address = () => SOURCES[Object.hasOwn(SOURCES, pick.value) ? pick.value : "github"].url;
+  const showAddress = () => { url.textContent = address(); };
+  pick.onchange = () => { localStorage.updSource = pick.value; showAddress(); get.hidden = true; latest = null; out.textContent = ""; };
+  showAddress();
+  store.remove("updateUrl").catch(() => {});
   $("updExt").onclick = () => chrome.tabs.create({ url: "chrome://extensions" });
   let latest; // { blob, name }
 
@@ -68,12 +82,10 @@
   }
 
   $("updCheck").onclick = async () => {
-    const address = url.value.trim();
+    const address = SOURCES[Object.hasOwn(SOURCES, pick.value) ? pick.value : "github"].url;
     get.hidden = true; latest = null;
-    if (!address) return (out.textContent = "Type the update address first.");
     out.textContent = "Checking…";
     try {
-      await store.set({ updateUrl: address });
       const zipUrl = await findZip(address);
       const res = await fetchOk(zipUrl);
       const buf = await res.arrayBuffer();

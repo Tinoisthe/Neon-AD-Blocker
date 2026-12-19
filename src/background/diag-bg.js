@@ -22,10 +22,13 @@ function flushBlocks() {
   }
   waiting.clear();
 }
+const tabTop = new Map(); // tab -> the site in its address bar
 chrome.webRequest.onBeforeRequest.addListener(d => {
   if (d.tabId < 0) return;
   waiting.delete(d.tabId);
-  queueBlock(() => chrome.storage.session.remove(["blk" + d.tabId, "smt" + d.tabId]));
+  allowedWaiting.delete(d.tabId);
+  tabTop.set(d.tabId, hostOf(d.url));
+  queueBlock(() => chrome.storage.session.remove(["blk" + d.tabId, "smt" + d.tabId, "trk" + d.tabId]));
 }, { urls: ["<all_urls>"], types: ["main_frame"] });
 chrome.webRequest.onErrorOccurred.addListener(d => {
   if (d.tabId < 0 || d.error !== "net::ERR_BLOCKED_BY_CLIENT") return;
@@ -37,7 +40,7 @@ chrome.webRequest.onErrorOccurred.addListener(d => {
   waiting.set(d.tabId, add);
   waitTimer ||= setTimeout(flushBlocks, 500);
 }, { urls: ["<all_urls>"] });
-chrome.tabs.onRemoved.addListener(id => chrome.storage.session.remove(["blk" + id, "smt" + id]));
+chrome.tabs.onRemoved.addListener(id => { tabTop.delete(id); allowedWaiting.delete(id); chrome.storage.session.remove(["blk" + id, "smt" + id, "trk" + id]); });
 
 // What smart blocking did on the page (pop-ups refused, ad frames hidden). Sent by the page scripts.
 chrome.runtime.onMessage.addListener((msg, sender) => {
@@ -62,7 +65,7 @@ const RULE_NAMES = {
   15: "font blocking", 16: "third-party script blocking", 17: "websocket blocking", 18: "plugin blocking"
 };
 const ruleName = (id, set) => set === "ads" ? "the built-in ad list" : RULE_NAMES[id]
-  || (id >= 500 && id < 600 ? "a site fix" : id >= 80 && id < 100 ? "a downloaded list" : id >= 1000 ? "a hidden-image rule" : id >= 20 && id < 80 ? "an extra blocking switch" : "a blocking rule");
+  || (id >= 500 && id < 600 ? "a site fix" : (id >= 80 && id < 100) || (id >= 600 && id < 620) ? "a downloaded list" : id >= 1000 ? "a hidden-image rule" : id >= 20 && id < 80 ? "an extra blocking switch" : "a blocking rule");
 
 // Pages that check you are human load these. Chrome is asked which of this extension's rules would touch each one.
 const VERIFY_TESTS = [
@@ -141,7 +144,7 @@ async function diagnose(tabId, host) {
     }
     const smart = (await chrome.storage.session.get("smt" + tabId))["smt" + tabId] || [];
     smartHits = smart.length;
-    if (smart.length) found.push(`Smart blocking acted ${smart.length} time(s) on this page (${[...new Set(smart.map(e => e.k))].join(", ")}), for example: ${smart[0].w}.`);
+    if (smart.length) found.push(`Page tools (smart blocking and the privacy and safety tools) acted ${smart.length} time(s) on this page (${[...new Set(smart.map(e => e.k))].join(", ")}), for example: ${smart[0].w}.`);
 
     const labels = Object.assign({}, ...Object.values(NAB_EXTRAS));
     const on = [...Object.keys(RISKY).filter(k => s[k]).map(k => RISKY[k]), ...NAB_KEYS.filter(k => s[k]).map(k => labels[k][0])];
@@ -194,5 +197,62 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     nabEvent(`Removed from your blocked list: ${[...drop].join(", ")}`);
     await resync();
   })().then(() => reply({ ok: true }), e => { nabLog(e, "site fix"); reply({ ok: false }); });
+  return true;
+});
+
+// ---- Privacy grade ----
+// Requests to known tracking companies that were NOT blocked are remembered per page (blocked ones are already in "blk").
+const allowedWaiting = new Map(); // tab -> { host: requests }
+let allowedTimer;
+function flushAllowed() {
+  clearTimeout(allowedTimer);
+  allowedTimer = 0;
+  for (const [tabId, add] of allowedWaiting) {
+    queueBlock(async () => {
+      const key = "trk" + tabId, hosts = (await chrome.storage.session.get(key))[key] || {};
+      for (const [h, n] of Object.entries(add)) hosts[h] = (hosts[h] || 0) + n;
+      await chrome.storage.session.set({ [key]: hosts });
+    });
+  }
+  allowedWaiting.clear();
+}
+chrome.webRequest.onCompleted.addListener(d => {
+  if (d.tabId < 0 || d.type === "main_frame") return;
+  const host = hostOf(d.url);
+  if (!nabCompany(host)) return;
+  const top = tabTop.get(d.tabId) || hostOf(d.initiator);
+  if (!top || nabSiteOf(top) === nabSiteOf(host)) return; // the site's own servers are not tracking
+  const add = allowedWaiting.get(d.tabId) || {};
+  if (!add[host] && Object.keys(add).length >= 80) return;
+  add[host] = (add[host] || 0) + 1;
+  allowedWaiting.set(d.tabId, add);
+  allowedTimer ||= setTimeout(flushAllowed, 700);
+}, { urls: ["<all_urls>"] });
+
+async function gradeFor(tabId, host, insecure) {
+  flushBlocks();
+  flushAllowed();
+  await blockQueue;
+  const blocked = await tabBlocks(tabId);
+  const allowed = (await chrome.storage.session.get("trk" + tabId))["trk" + tabId] || {};
+  const rows = new Map();
+  for (const [h, v] of Object.entries(blocked)) {
+    if (nabSiteOf(h) === nabSiteOf(host)) continue;
+    rows.set(h, { host: h, blocked: typeof v === "object" ? v.n : v, allowed: 0 });
+  }
+  for (const [h, n] of Object.entries(allowed)) {
+    const r = rows.get(h) || { host: h, blocked: 0, allowed: 0 };
+    r.allowed += n;
+    rows.set(h, r);
+  }
+  const caught = (await chrome.storage.session.get("smt" + tabId))["smt" + tabId] || [];
+  const fingerprintHits = caught.filter(e => ["canvas", "audio", "graphics"].includes(e.k)).length;
+  return nabGrade({ hosts: [...rows.values()], fingerprintHits, insecure });
+}
+// Grades for several tabs at once: [{ tabId, host, insecure }] -> [{ tabId, host, grade, score, ... }]
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg.grades) return;
+  Promise.all(msg.grades.slice(0, 40).map(async t => ({ tabId: t.tabId, host: t.host, ...(await gradeFor(t.tabId, t.host, !!t.insecure)) })))
+    .then(reply, e => { nabLog(e, "privacy grade"); reply(null); });
   return true;
 });

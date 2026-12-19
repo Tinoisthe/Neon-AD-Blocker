@@ -1,4 +1,4 @@
-importScripts("/src/shared/errors.js", "/src/shared/domains.js", "/src/shared/extras.js", "/src/background/api-bg.js", "/src/background/vpn-bg.js", "/src/background/diag-bg.js");
+importScripts("/src/shared/errors.js", "/src/shared/domains.js", "/src/shared/companies.js", "/src/shared/extras.js", "/src/background/api-bg.js", "/src/background/vpn-bg.js", "/src/background/diag-bg.js", "/src/shared/safety.js", "/src/background/safety-bg.js");
 const dnr = chrome.declarativeNetRequest;
 const ALL = ["main_frame","sub_frame","script","image","xmlhttprequest","stylesheet","font","media","websocket","ping","object","other"];
 
@@ -11,10 +11,11 @@ const okDom = d => typeof d === "string" && d.length < 254 && /^[a-z0-9]([a-z0-9
 async function sync() {
   const started = Date.now();
   const withLists = needLists; needLists = false;
-  const { enabled = true, pausedSites = [], custom = [], stripParams = true, trackers = true, focus = false, focusList = [], saver = false, https = false, gpc = false, noCookies = false, noReferrer = false, noPing = false, noSocial = false, noMiners = false, noFrames = false, noFonts = false } = await chrome.storage.local.get(
+  const { enabled = true, pausedSites = [], custom = [], stripParams = true, trackers = true, focus = false, focusList = [], saver = false, https = true, gpc = true, noCookies = true, noReferrer = false, noPing = true, noSocial = false, noMiners = true, noFrames = false, noFonts = false } = await chrome.storage.local.get(
     ["enabled", "pausedSites", "custom", "stripParams", "trackers", "focus", "focusList", "saver", "https", "gpc",
      "noCookies", "noReferrer", "noPing", "noSocial", "noMiners", "noFrames", "noFonts"]);
-  const removeRuleIds = (await dnr.getDynamicRules()).filter(r => r.id < 1000 && (withLists || r.id < 80 || r.id >= 100)).map(r => r.id);
+  const isListRule = id => (id >= 80 && id < 100) || (id >= 600 && id < 620);
+  const removeRuleIds = (await dnr.getDynamicRules()).filter(r => r.id < 1000 && (withLists || !isListRule(r.id))).map(r => r.id);
   const addRules = pausedSites.filter(okDom).map((site, i) => ({
     id: i + 100, priority: 100, action: { type: "allowAllRequests" },
     condition: { requestDomains: [site], resourceTypes: ["main_frame"] }
@@ -27,6 +28,8 @@ async function sync() {
       condition: { requestDomains: hosts, initiatorDomains: [site, ...hosts], resourceTypes: ALL.filter(t => t !== "main_frame") } });
   });
   if (!enabled) addRules.push({ id: 1, priority: 100, action: { type: "allow" }, condition: { resourceTypes: ALL } });
+  // The extension's own downloads (block lists, DNS checks, webhooks) must never be caught by its own block rules.
+  addRules.push({ id: 950, priority: 100, action: { type: "allow" }, condition: { initiatorDomains: [chrome.runtime.id], resourceTypes: ALL } });
   if (custom.filter(okDom).length) addRules.push({ id: 2, priority: 1, action: { type: "block" }, condition: { requestDomains: custom.filter(okDom), resourceTypes: ALL } });
   if (stripParams) addRules.push({ id: 3, priority: 1,
     action: { type: "redirect", redirect: { transform: { queryTransform: { removeParams:
@@ -60,6 +63,11 @@ async function sync() {
   for (let i = 0, n = 0; i < unsafe.length && n < 20; i += 100000, n++) {
     add(80 + n, { type: "block" }, { requestDomains: unsafe.slice(i, i + 100000), resourceTypes: ALL });
   }
+  // Rules that only apply to third-party requests (EasyList and EasyPrivacy "$third-party" rules): the site itself still loads.
+  const { unsafe3p = [] } = withLists && !safeMode ? await chrome.storage.local.get("unsafe3p") : {};
+  for (let i = 0, n = 0; i < unsafe3p.length && n < 5; i += 100000, n++) {
+    add(600 + n, { type: "block" }, { requestDomains: unsafe3p.slice(i, i + 100000), domainType: "thirdParty", resourceTypes: ALL.filter(t => t !== "main_frame") });
+  }
   await dnr.updateDynamicRules({ removeRuleIds, addRules });
   perf({ syncMs: Date.now() - started, syncAt: Date.now(), syncRules: addRules.length, syncWithLists: withLists });
   nabEvent(`Rules rebuilt: ${addRules.length} active${withLists ? " (with lists)" : ""}`);
@@ -92,8 +100,8 @@ const resync = () => {
   return (queue = queue.then(() => { rebuildQueued = false; return syncSafe(); }).catch(e => { rebuildQueued = false; nabLog(e, "updating rules"); }));
 };
 chrome.storage.onChanged.addListener((c, area) => {
-  if (area === "local" && c.unsafe) needLists = true;
-  if (area === "local" && (c.unsafe || NAB_KEYS.some(k => c[k]) || c.enabled || c.pausedSites || c.siteFixes || c.custom || c.stripParams || c.trackers || c.focus || c.focusList || c.saver || c.https || c.gpc || c.noCookies || c.noReferrer || c.noPing || c.noSocial || c.noMiners || c.noFrames || c.noFonts)) resync();
+  if (area === "local" && (c.unsafe || c.unsafe3p)) needLists = true;
+  if (area === "local" && (c.unsafe || c.unsafe3p || NAB_KEYS.some(k => c[k]) || c.enabled || c.pausedSites || c.siteFixes || c.custom || c.stripParams || c.trackers || c.focus || c.focusList || c.saver || c.https || c.gpc || c.noCookies || c.noReferrer || c.noPing || c.noSocial || c.noMiners || c.noFrames || c.noFonts)) resync();
 });
 
 // Auto-close pop-ups. Each new tab is watched for 15 seconds to catch redirects.
@@ -184,6 +192,11 @@ chrome.runtime.onInstalled.addListener(async () => {
   await chrome.storage.local.remove("unsafeList");
   const { strictByDefault } = await chrome.storage.local.get("strictByDefault");
   if (!strictByDefault) await chrome.storage.local.set({ autoClose: "strict", strictByDefault: true });
+  // Privacy and tracking switches are on by default: switch on any that were never set (a switch you turned off stays off).
+  const have = await chrome.storage.local.get([...NAB_DEFAULT_ON, "dns"]);
+  const fresh = Object.fromEntries(NAB_DEFAULT_ON.filter(k => have[k] === undefined).map(k => [k, true]));
+  if (have.dns === undefined) fresh.dns = NAB_DEFAULT_DNS;
+  if (Object.keys(fresh).length) await chrome.storage.local.set(fresh);
   setSeasonIcon();
   await (queue = queue.then(async () => {
     const old = (await dnr.getDynamicRules())
@@ -338,7 +351,7 @@ async function dnsBlocked(mode, host) {
 chrome.webNavigation.onBeforeNavigate.addListener(async d => {
   const host = hostOf(d.url);
   if (d.frameId !== 0 || !/^https?:/.test(d.url) || !/[a-z]/.test(host) || !host.includes(".")) return;
-  const { dns = "off", enabled = true, pausedSites = [] } = await chrome.storage.local.get(["dns", "enabled", "pausedSites"]);
+  const { dns = NAB_DEFAULT_DNS, enabled = true, pausedSites = [] } = await chrome.storage.local.get(["dns", "enabled", "pausedSites"]);
   if (!enabled || !RESOLVERS[dns] || within(host, pausedSites)) return;
   try {
     const bad = await dnsBlocked(dns, host);
@@ -375,13 +388,26 @@ function cosmeticRule(sel) {
   }
   return UNSUPPORTED.test(sel) ? null : sel;
 }
-function parseList(text, domains, hide) {
+// Options a domain rule may carry and still be turned into a plain domain block.
+// "important", "document" and similar still mean the whole domain is bad. "third-party" means only when another site loads it.
+const WHOLE_DOMAIN_OPTIONS = new Set(["all", "document", "doc", "popup", "important"]);
+function ruleScope(options) {
+  let third = false;
+  for (const o of options.toLowerCase().split(",")) {
+    if (o === "third-party" || o === "3p") third = true;
+    else if (!WHOLE_DOMAIN_OPTIONS.has(o)) return ""; // script-only, image-only, domain=… and so on can't be a domain block
+  }
+  return third ? "3p" : "all";
+}
+// domains: block everywhere. thirdParty: block only when loaded by another site. hide: page-hiding rules (null = skip them).
+function parseList(text, domains, hide, thirdParty) {
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     if (!line || line[0] === "!" || line[0] === "[" || line.startsWith("@@")) continue;
     // Hide rules: "site.com,other.com##.selector"
     const at = line.indexOf("##");
     if (at > 0) {
+      if (!hide) continue;
       const rule = cosmeticRule(line.slice(at + 2).trim());
       if (!rule || hide.count >= MAX_HIDE) continue;
       for (const site of line.slice(0, at).split(",")) {
@@ -393,57 +419,97 @@ function parseList(text, domains, hide) {
       continue;
     }
     if (line[0] === "#" || /#[@?$%]+#/.test(line)) continue;
-    let d;
+    let d, target = domains;
     if (line.startsWith("||")) {
-      const m = /^\|\|([^/^$*|:]+)\^?(\$all)?$/.exec(line);
+      const m = /^\|\|([^/^$*|:]+)\^?(?:\$(.+))?$/.exec(line);
       if (!m) continue;
       d = m[1];
+      if (m[2]) {
+        const scope = ruleScope(m[2]);
+        if (!scope) continue;
+        if (scope === "3p") { if (!thirdParty) continue; target = thirdParty; }
+      }
     } else {
       d = line.split("#")[0].trim().split(/\s+/).pop();
     }
     d = d.toLowerCase().replace(/^\*\./, "").replace(/\.$/, "");
-    if (DOMAIN.test(d) && d !== "localhost.localdomain" && d.includes(".")) domains.add(d);
+    if (DOMAIN.test(d) && d !== "localhost.localdomain" && d.includes(".")) target.add(d);
   }
 }
 async function updateUnsafe() {
   const s = await chrome.storage.local.get({ ...Object.fromEntries(NAB_LISTS.map(l => [l.key, l.def])), api: null, devMode: false });
   const sources = [...NAB_LISTS.filter(l => s[l.key]), ...(s.api?.lists || []).map(url => ({ key: "api:" + url, label: url, urls: [url] }))];
   try {
-    const all = new Set(), hide = { rules: {}, count: 0 }, failed = [], stats = {};
+    const all = new Set(), all3p = new Set(), hide = { rules: {}, count: 0 }, failed = [], stats = {};
     // All lists download at the same time; each tries its addresses in order. They are then read one by one.
     const fetchFirst = async src => {
       let why = "";
       for (const url of src.urls) {
-        try {
-          const res = await fetch(url, { cache: "no-cache", signal: AbortSignal.timeout(90000) });
-          if (!res.ok) throw new Error(`Download failed (${res.status}): ${url}`);
-          return { text: await res.text(), url };
-        } catch (e) { why = String(e.message || e).slice(0, 120); nabEvent(`List address failed, trying the next one: ${why}`); }
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const res = await fetch(url, { cache: "no-cache", signal: AbortSignal.timeout(90000) });
+            if (!res.ok) throw new Error(`Download failed (${res.status}): ${url}`);
+            return { text: await res.text(), url };
+          } catch (e) {
+            why = String(e.message || e).slice(0, 120);
+            nabEvent(`List address failed, trying the next one: ${why}`);
+            if (!(e instanceof TypeError) || attempt) break; // a network error gets one more try; other errors move on
+            await new Promise(r => setTimeout(r, 2500));
+          }
+        }
       }
       return { why };
     };
-    const t0 = Date.now(), got = await Promise.all(sources.map(fetchFirst)), t1 = Date.now();
+    // Six at a time, so a slow or busy connection is not hit with every download at once.
+    const pool = async (items, size, fn) => {
+      const out = new Array(items.length);
+      let next = 0;
+      await Promise.all(Array.from({ length: Math.min(size, items.length) }, async () => {
+        while (next < items.length) { const i = next++; out[i] = await fn(items[i]); }
+      }));
+      return out;
+    };
+    if (sources.length && navigator.onLine === false) {
+      nabEvent("Block list update skipped: no internet connection. It will try again soon.");
+      chrome.alarms.create("unsafe-retry", { delayInMinutes: 10 });
+      return { ok: false, status: "You appear to be offline. The lists will update when you are back online." };
+    }
+    const t0 = Date.now(), got = await pool(sources, 6, fetchFirst), t1 = Date.now();
+    const errs = [];
     for (let i = 0; i < sources.length; i++) {
       const src = sources[i], g = got[i];
       if (g.text == null) {
         // Only a list whose every address failed counts as an error.
-        nabLog(new Error(`${src.label || src.key}: ${g.why}`), "unsafe list");
+        errs.push({ name: src.label || src.key, why: g.why });
         failed.push(src.urls[0]);
         stats[src.key] = { ok: false, why: g.why, url: hostOf(src.urls[0]), at: Date.now() };
         continue;
       }
-      const before = all.size, beforeHide = hide.count;
-      parseList(g.text, all, hide);
+      const before = all.size, before3p = all3p.size, beforeHide = hide.count;
+      parseList(g.text, all, src.cosmetic === false ? null : hide, all3p);
       got[i] = null; // let the downloaded text go
-      stats[src.key] = { ok: true, added: all.size - before, hidden: hide.count - beforeHide, url: hostOf(g.url), at: Date.now() };
+      stats[src.key] = { ok: true, added: all.size - before, thirdParty: all3p.size - before3p, hidden: hide.count - beforeHide, url: hostOf(g.url), at: Date.now() };
       if (s.devMode) nabEvent(`List ${src.label || src.key}: +${all.size - before} domains, +${hide.count - beforeHide} hide rules from ${hostOf(g.url)}`);
     }
+    if (errs.length) {
+      if (errs.length >= 3 && errs.every(e => /failed to fetch|network|timed? ?out|aborted/i.test(e.why))) {
+        // Everything failing the same way points at the connection, not at the lists.
+        const { vpn, st3pXhr } = await chrome.storage.local.get(["vpn", "st3pXhr"]);
+        const server = vpn?.servers?.[vpn.active];
+        const hints = [server ? `The VPN server “${server.name}” is switched on. If it isn't running, every download fails: turn the VPN off to test.` : "",
+          st3pXhr ? "“Block third-party data requests” is on." : "",
+          "Otherwise check your internet connection, any proxy, and your firewall or antivirus."].filter(Boolean).join(" ");
+        nabLog(new Error(`${errs.length} of ${sources.length} block lists couldn't be downloaded (${errs[0].why}). ${hints}`), "unsafe list");
+      } else for (const e of errs) nabLog(new Error(`${e.name}: ${e.why}`), "unsafe list");
+      chrome.alarms.create("unsafe-retry", { delayInMinutes: 10 });
+    } else chrome.alarms.clear("unsafe-retry");
     perf({ listDownloadMs: t1 - t0, listParseMs: Date.now() - t1, listAt: Date.now(), listSources: sources.length, listFailed: failed.length });
     // One broken source must not stop the others, or wipe what was already loaded.
     const { cosIndex = [] } = await chrome.storage.local.get("cosIndex");
     if (failed.length) {
-      const old = await chrome.storage.local.get(["unsafe", ...cosIndex.map(h => "cos:" + h)]);
+      const old = await chrome.storage.local.get(["unsafe", "unsafe3p", ...cosIndex.map(h => "cos:" + h)]);
       for (const d of old.unsafe || []) all.add(d);
+      for (const d of old.unsafe3p || []) all3p.add(d);
       for (const h of cosIndex) {
         const rows = old["cos:" + h] || [];
         const mine = (hide.rules[h] ||= []);
@@ -452,13 +518,15 @@ async function updateUnsafe() {
     }
     if (sources.length && !all.size && !hide.count) throw new Error("The downloaded lists had no domains");
     const unsafe = [...all].slice(0, NAB_MAX_DOMAINS);
-    const saved = { unsafe, unsafeCount: unsafe.length, cosIndex: Object.keys(hide.rules), listStats: stats, unsafeAt: Date.now() };
+    for (const d of all) all3p.delete(d); // already blocked everywhere
+    const unsafe3p = [...all3p].slice(0, 500000);
+    const saved = { unsafe, unsafe3p, unsafeCount: unsafe.length + unsafe3p.length, cosIndex: Object.keys(hide.rules), listStats: stats, unsafeAt: Date.now() };
     for (const [h, rows] of Object.entries(hide.rules)) saved["cos:" + h] = rows;
     await chrome.storage.local.set(saved);
     const stale = cosIndex.filter(h => !hide.rules[h]).map(h => "cos:" + h);
     if (stale.length) await chrome.storage.local.remove(stale);
-    nabEvent(`Block lists updated: ${unsafe.length} domains, ${hide.count} hide rules`);
-    return { ok: !failed.length, status: `Loaded ${unsafe.length.toLocaleString()} blocked domains and ${hide.count.toLocaleString()} hide rules.` + (failed.length ? ` ${failed.length} list(s) failed; see the error log.` : "") };
+    nabEvent(`Block lists updated: ${unsafe.length} domains, ${unsafe3p.length} third-party-only domains, ${hide.count} hide rules`);
+    return { ok: !failed.length, status: `Loaded ${unsafe.length.toLocaleString()} blocked domains, ${unsafe3p.length.toLocaleString()} third-party-only domains and ${hide.count.toLocaleString()} hide rules.` + (failed.length ? ` ${failed.length} list(s) failed; see the error log.` : "") };
   } catch (e) {
     nabLog(e, "unsafe list");
     return { ok: false, status: "Couldn’t download a list. See the error log." };
@@ -471,7 +539,7 @@ chrome.runtime.onStartup.addListener(async () => {
   const { unsafeAt = 0 } = await chrome.storage.local.get("unsafeAt");
   if (Date.now() - unsafeAt > NAB_UPDATE_MINUTES * 60000) updateUnsafe();
 });
-chrome.alarms.onAlarm.addListener(a => a.name === "unsafe" && updateUnsafe());
+chrome.alarms.onAlarm.addListener(a => (a.name === "unsafe" || a.name === "unsafe-retry") && updateUnsafe());
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg.updateUnsafe) return;
   scheduleUnsafe();
@@ -557,6 +625,9 @@ async function note(from, host, field, type) {
   row[field]++;
   if (field === "count" && type) (row.types ||= {})[type] = (row.types[type] || 0) + 1;
   if (field === "blocked") {
+    const feed = (live.feed ||= []);
+    feed.push({ at: Date.now(), from, host, type: type || "" });
+    if (feed.length > 60) feed.shift();
     const t = Math.floor(Date.now() / 2000), ticks = (live.bticks ||= {});
     ticks[t] = (ticks[t] || 0) + 1;
     for (const old in ticks) if (old < t - 30) delete ticks[old];
@@ -591,7 +662,7 @@ chrome.storage.local.get("devLogBlocked").then(s => (devLogBlocked = !!s.devLogB
 chrome.storage.onChanged.addListener((c, area) => area === "local" && c.devLogBlocked && (devLogBlocked = !!c.devLogBlocked.newValue));
 chrome.webRequest.onErrorOccurred.addListener(d => {
   if (devLogBlocked && d.error === "net::ERR_BLOCKED_BY_CLIENT") nabEvent(`Blocked ${d.type} ${short(d.url)} on ${pageOf(d)}`);
-  if (d.tabId >= 0 && d.error === "net::ERR_BLOCKED_BY_CLIENT") note(pageOf(d), hostOf(d.url), "blocked");
+  if (d.tabId >= 0 && d.error === "net::ERR_BLOCKED_BY_CLIENT") note(pageOf(d), hostOf(d.url), "blocked", d.type);
 }, urls);
 chrome.webNavigation.onCreatedNavigationTarget.addListener(async d => {
   const tab = await chrome.tabs.get(d.sourceTabId).catch(() => ({}));

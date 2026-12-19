@@ -29,6 +29,15 @@ const say = text => ($("note").textContent = text);
     await store.set({ custom: custom.filter(d => !(host === d || host.endsWith("." + d))) });
     await retry("Removed from your list.");
   }, true);
+  else if (info.key === "lookalike") {
+    add(`Go to the real site (${info.real})`, async () => { location.href = "https://" + info.real + "/"; }, true);
+    add("I trust this site, open it", async () => {
+      const { lookalikeOk = [] } = await store.get("lookalikeOk");
+      await store.set({ lookalikeOk: [...new Set([...lookalikeOk, host])] });
+      await retry("This site will not be warned about again.");
+    });
+    add("Turn off fake-site warnings", async () => { await store.set({ lookalike: false }); await retry("Fake-site warnings are off."); });
+  }
   else if (info.key === "dns") add("Turn off DNS protection", async () => { await store.set({ dns: "off" }); await retry("DNS protection is off."); }, true);
   else if (info.key === "vpn") add("Turn the VPN off", async () => {
     const { vpn = {} } = await store.get("vpn");

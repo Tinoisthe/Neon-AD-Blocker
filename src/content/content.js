@@ -161,7 +161,9 @@
     // A site fix (from "Why isn't this site working?") turns smart blocking off for that site.
     const fixed = Object.entries(all.siteFixes || {}).some(([d, f]) => f.noSmart && (topHost === d || topHost.endsWith("." + d)));
     const smartHere = all.smartBlock !== false && !fixed;
-    root.setAttribute("data-nab-x", [...["noAlerts", "noLocation"].filter(k => x[k]), ...(smartHere ? [] : ["noSmart"])].join(" "));
+    // The page-level protections follow the same rule: a "Fix this site" turns them off on that site.
+    const guards = fixed ? [] : [["fingerprint", "fp"], ["clipGuard", "clip"]].filter(([k]) => x[k]).map(([, t]) => t);
+    root.setAttribute("data-nab-x", [...["noAlerts", "noLocation"].filter(k => x[k]), ...guards, ...(smartHere ? [] : ["noSmart"])].join(" "));
     smartOn = !off && smartHere;
     smartScan();
     if (off) { domRules = []; scheduleDom(); return style?.remove(); }

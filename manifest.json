@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Neon Next Gen Ad Blocker",
-  "version": "1.7.0",
+  "version": "1.9.7",
   "description": "Blocks ads, trackers and ad pop-ups.",
   "minimum_chrome_version": "111",
   "permissions": [
@@ -64,6 +64,17 @@
       "run_at": "document_start",
       "all_frames": true,
       "world": "MAIN"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/shared/errors.js",
+        "src/content/safety.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
     }
   ],
   "action": {

@@ -38,7 +38,7 @@ document.getElementById("why").onclick = async () => {
       textContent: result.fixed ? "Update fix and reload" : "Fix this site and reload",
       onclick: () => done({ fixSite: { site: result.site, hosts: boxes.filter(b => b.checked).map(b => b.value) } })
     }));
-    parts.push(el("p", { style: "margin:4px 0;color:#8a97c4", textContent: "Lets the ticked hosts and the usual human-check pages through on this site only, and turns smart blocking off here. Ads are still blocked." }));
+    parts.push(el("p", { style: "margin:4px 0;color:#8a97c4", textContent: "Lets the ticked hosts and the usual human-check pages through on this site only, and turns smart blocking and the page privacy tools (fingerprint noise, clipboard protection, cookie answers, dark patterns) off here. Ads are still blocked." }));
   }
   if (result.fixed) parts.push(el("button", { textContent: "Remove this site's fix", onclick: () => done({ unfixSite: result.fixed }) }));
   if (result.canPause) {
@@ -51,5 +51,21 @@ document.getElementById("why").onclick = async () => {
       }
     }));
   }
+  // Report this site: opens a pre-filled GitHub issue. Nothing is sent unless you press "Submit new issue" on GitHub.
+  parts.push(el("button", {
+    textContent: "Report this site on GitHub",
+    onclick: () => {
+      const chromeVersion = (navigator.userAgent.match(/Chrome\/[\d.]+/) || ["Chrome (unknown version)"])[0];
+      const body = [
+        `**Site:** ${host}`, `**Extension version:** ${chrome.runtime.getManifest().version}`, `**Browser:** ${chromeVersion}`, "",
+        "**What happened:** (please describe what you expected and what you saw)", "",
+        "**What the scan found:**", ...result.found.map(l => "- " + l),
+        ...(result.hosts.length ? ["", "**Blocked on the page:**", ...result.hosts.map(h => `- ${h.host} (${h.n}, ${h.type}) – ${h.why}`)] : [])
+      ].join("\n").slice(0, 3500);
+      const title = `Site problem: ${host}`;
+      chrome.tabs.create({ url: `https://github.com/Tinoisthe/Neon-AD-Blocker/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}` });
+    }
+  }));
+  parts.push(el("p", { style: "margin:4px 0;color:#8a97c4", textContent: "Opens a pre-filled GitHub issue with the site name and these results. Nothing is sent until you submit it." }));
   out.replaceChildren(...parts);
 };

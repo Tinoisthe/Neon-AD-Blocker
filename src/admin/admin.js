@@ -25,8 +25,10 @@ const store = new Proxy(chrome.storage.local, {
   }
 });
 const $ = id => document.getElementById(id);
-const DEFAULTS = { enabled: true, autoClose: "strict", custom: [], allowed: [], pausedSites: [], customCss: "", listPhish: false, listMalware: false, listAds: false, listMiners: false, dns: "off", devMode: false, devLogBlocked: false, trackers: true, smartBlock: true, stripParams: true, zaps: {}, cookies: false, noPrompts: false, freeCopy: false, noCookies: false, noReferrer: false, noPing: false, noSocial: false, noMiners: false, noFrames: false, noFonts: false, dark: false, noAuto: false, saver: false, https: false, gpc: false, focus: false, focusList: [] };
+const DEFAULTS = { enabled: true, autoClose: "strict", custom: [], allowed: [], pausedSites: [], customCss: "", listPhish: true, listMalware: true, listAds: true, listMiners: true, dns: "off", devMode: false, devLogBlocked: false, trackers: true, smartBlock: true, stripParams: true, zaps: {}, cookies: false, noPrompts: false, freeCopy: false, noCookies: true, noReferrer: false, noPing: true, noSocial: false, noMiners: false, noFrames: false, noFonts: false, dark: false, noAuto: false, saver: false, https: false, gpc: true, focus: false, focusList: [] };
 for (const key of NAB_KEYS) DEFAULTS[key] = false;
+for (const key of NAB_DEFAULT_ON) DEFAULTS[key] = true;
+DEFAULTS.dns = NAB_DEFAULT_DNS;
 for (const l of NAB_LISTS) DEFAULTS[l.key] = l.def;
 const CACHE = "nab-backup", KEY = "https://neon-ad-blocker.invalid/backup.json";
 let sayTimer;
@@ -311,13 +313,13 @@ sync();
 
 // Sidebar pages: each heading becomes a card, then settings are moved to the card they belong in.
 const PAGES = {
-  Dashboard: ["Today", "Blocked, last 7 days", "Quick controls", "Recent pop-ups", "Overview", "Active switches", "Profiles"],
+  Dashboard: ["Today", "Blocked, last 7 days", "Quick controls", "Recent pop-ups", "Overview", "Active switches", "Profiles", "Layout"],
   Blocking: ["General", "More block lists", "Website categories", "Services", "Content", "Focus mode"],
-  Privacy: ["Privacy and tracking", "Network security", "DNS protection", "Secure DNS in Chrome"],
+  Privacy: ["Privacy and tracking", "Privacy and safety tools", "Network security", "DNS protection", "Secure DNS in Chrome", "Check a password"],
   VPN: ["Connection", "Free: Cloudflare WARP", "WireGuard", "Servers", "Leaks and exceptions"],
   Appearance: ["Look and reading", "Hide clutter", "Page behaviour", "Your own CSS"],
   Lists: ["Test a website", "Your blocked domains", "Import a block list", "Allowed pop-up sites", "Paused sites", "Hidden page elements", "Blocked images"],
-  Live: ["Live connections"],
+  Live: ["Live connections", "Who is tracking you", "Recent blocks", "Privacy grades"],
   History: ["Daily totals", "Most blocked", "Closed pop-ups", "Activity log"],
   API: ["Your block list addresses", "Site check API", "Try a site check", "Webhook", "Webhook deliveries", "API options", "Import and export"],
   System: ["Health check", "Error log", "Diagnostics", "Tools", "Storage", "Save and restore settings", "Developer mode", "Reset"],
@@ -368,7 +370,7 @@ merge("Storage used", "Storage");
 move("General", "enabled", "autoClose", "smartBlock", "trackers");
 move("Content", "saver", "noFrames", "noFonts");
 move("Services", "noSocial");
-move("Privacy and tracking", "stripParams", "gpc", "dnt", "noCookies", "noReferrer", "noPing", "noLocation");
+move("Privacy and tracking", "stripParams", "gpc", "dnt", "noCookies", "noPing", "noLocation", "noReferrer");
 move("Network security", "https", "noMiners");
 move("Look and reading", "dark");
 move("Hide clutter", "cookies");
@@ -394,13 +396,48 @@ function show(page) {
   for (const c of main.children) c.hidden = c.dataset.page !== page;
   for (const b of nav.querySelectorAll("button")) b.toggleAttribute("aria-current", b.textContent === page);
 }
-nav.replaceChildren(document.querySelector("h1"),
-  ...Object.keys(PAGES).map(p => {
-    const b = Object.assign(document.createElement("button"), { textContent: p, onclick: () => show(p) });
+// Sidebar: brand, search, grouped tabs with icons, and a status footer.
+const ICONS = {
+  Dashboard: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+  Blocking: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  Privacy: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  VPN: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  Lists: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  Live: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  History: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  Appearance: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 010 18z" fill="currentColor"/>',
+  API: '<path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/>',
+  System: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  Developer: '<path d="M4 17l6-5-6-5M12 19h8"/>'
+};
+const NAV_GROUPS = [["", ["Dashboard"]], ["Protection", ["Blocking", "Privacy", "VPN", "Lists"]], ["Monitor", ["Live", "History"]],
+  ["Customise", ["Appearance"]], ["Advanced", ["API", "System", "Developer"]]];
+const brand = document.querySelector("h1");
+brand.replaceChildren(Object.assign(document.createElement("img"), { src: "/icons/fox48.png", alt: "" }),
+  Object.assign(document.createElement("span"), { innerHTML: "Neon Ad Blocker<small>Settings</small>" }));
+const foot = Object.assign(document.createElement("div"), { className: "navfoot" });
+foot.innerHTML = '<span class="dot"></span><b></b><small></small>';
+foot.querySelector("small").textContent = "Version " + chrome.runtime.getManifest().version;
+const showStatus = async () => {
+  const { enabled = true } = await chrome.storage.local.get("enabled");
+  foot.classList.toggle("off", !enabled);
+  foot.querySelector("b").textContent = enabled ? "Blocking is on" : "Blocking is off";
+};
+showStatus();
+chrome.storage.onChanged.addListener((c, area) => area === "local" && c.enabled && showStatus());
+$("filter").placeholder = "Search lists";
+$("filter").setAttribute("aria-label", "Search all lists");
+nav.replaceChildren(brand, search, ...NAV_GROUPS.flatMap(([label, pages]) => [
+  ...(label ? [Object.assign(document.createElement("div"), { className: "navgroup", textContent: label })] : []),
+  ...pages.map(p => {
+    const b = document.createElement("button");
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[p]}</svg>`;
+    b.append(Object.assign(document.createElement("span"), { textContent: p }));
+    b.onclick = () => show(p);
     b.dataset.tab = p;
     if (p === "Developer") b.hidden = localStorage.nabDev !== "1";
     return b;
-  }), search);
+  })]), foot);
 show("Dashboard");
 
 const PROFILES = {
@@ -459,6 +496,14 @@ $("copyActivity").onclick = async () => {
 };
 $("testError").onclick = () => { nabLog("Test entry: the error log is working.", "test"); say("Test error added."); };
 
+// Lists defined in extras.js get their checkbox here, so adding a list never needs an HTML change.
+for (const l of NAB_LISTS) {
+  if ($(l.key)) continue;
+  const row = document.createElement("p"), label = document.createElement("label");
+  label.append(Object.assign(document.createElement("input"), { type: "checkbox", id: l.key }), " " + l.label);
+  row.append(label);
+  (cards["More block lists"] || document.body).append(row);
+}
 for (const { key: id } of NAB_LISTS) {
   settings().then(s => ($(id).checked = s[id]));
   $(id).onchange = async e => { await store.set({ [id]: e.target.checked }); updateUnsafe(); };
@@ -619,7 +664,7 @@ applyDev();
 
 // Sidebar footer, under the last tab (System, or Developer when developer mode is on).
 {
-  const box = document.createElement("div");
+  const box = Object.assign(document.createElement("div"), { className: "navlinks" });
   box.style.cssText = "margin-top: 14px; padding: 12px 8px 0; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); display: grid; gap: 8px";
   const link = (href, text, icon) => {
     const a = Object.assign(document.createElement("a"), { href, target: "_blank", rel: "noopener noreferrer" });

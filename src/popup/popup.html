@@ -1,47 +1,158 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark light">
 <style>
-  body { width: 280px; margin: 0; padding: 16px; background: #070b1a; color: #eef3ff; font: 14px system-ui, sans-serif; }
-  header { display: flex; align-items: center; gap: 10px; }
-  h1 { font-size: 16px; margin: 0; }
-  #siteName { font-weight: 700; margin: 12px 0 0; overflow-wrap: anywhere; }
-  #status { color: #34d399; margin: 4px 0; }
-  button { width: 100%; padding: 9px; margin-top: 8px; border: 1px solid #243056; border-radius: 10px; background: #111831; color: inherit; font: inherit; cursor: pointer; }
-  #power { background: #34d399; border-color: #34d399; color: #070b1a; font-weight: 700; padding: 12px; }
-  button:disabled { opacity: .45; cursor: default; }
-  button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  :root { --bg: #070b1a; --card: #0d1330; --card2: #111831; --line: #243056; --ink: #eef3ff; --dim: #8a97c4; --accent: #a78bfa; --on: #34d399; --warn: #fbbf24; --off: #f87171; --onink: #070b1a; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f6f5fb; --card: #ffffff; --card2: #f3f1fa; --line: #e0dcef; --ink: #17152a; --dim: #6b6785; --accent: #6d28d9; --on: #059669; --warn: #b45309; --off: #dc2626; --onink: #ffffff; }
+  }
+  * { box-sizing: border-box; }
+  body { width: 340px; margin: 0; padding: 10px; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  h1 { flex: 1; margin: 0; font-size: 16px; }
+  h2 { margin: 0 0 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  p { margin: 0; }
+  .card { margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+
+  /* buttons: every button with an id gets an icon */
+  button { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card2);
+    color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; transition: border-color .12s, background .12s; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  button:focus-visible, summary:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button[id]::before, .vpn::before { content: ""; flex: none; width: 16px; height: 16px; background: var(--dim); -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+  button:not([id]) { margin-top: 8px; }
+  #power { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M12%203v9M6.3%206.8a8%208%200%201011.4%200%22%2F%3E%3C%2Fsvg%3E"); }
+  #site { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M10%209v6M14%209v6%22%2F%3E%3C%2Fsvg%3E"); }
+  #snooze { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M12%207v5l3%202%22%2F%3E%3C%2Fsvg%3E"); }
+  #hour { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M12%207v5l3%202%22%2F%3E%3C%2Fsvg%3E"); }
+  #zap { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223%22%2F%3E%3Cpath%20d%3D%22M12%202v4M12%2018v4M2%2012h4M18%2012h4%22%2F%3E%3C%2Fsvg%3E"); }
+  #undo { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M9%2014L4%209l5-5M4%209h11a5%205%200%20010%2010h-3%22%2F%3E%3C%2Fsvg%3E"); }
+  #showAll { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M2%2012s4-7%2010-7%2010%207%2010%207-4%207-10%207S2%2012%202%2012z%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223%22%2F%3E%3C%2Fsvg%3E"); }
+  #reload { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M20%2011a8%208%200%2010-2.3%205.7M20%204v7h-7%22%2F%3E%3C%2Fsvg%3E"); }
+  #overlays { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M12%203l9%205-9%205-9-5zM3%2013l9%205%209-5%22%2F%3E%3C%2Fsvg%3E"); }
+  #mute { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M4%209v6h4l5%204V5L8%209zM17%209l4%206M21%209l-4%206%22%2F%3E%3C%2Fsvg%3E"); }
+  #dupes { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%2213%22%20height%3D%2213%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M16%208V5a2%202%200%2000-2-2H5a2%202%200%2000-2%202v9a2%202%200%20002%202h3%22%2F%3E%3C%2Fsvg%3E"); }
+  #cleanLink { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M10%2014a4%204%200%20005.7%200l3-3a4%204%200%2000-5.7-5.7l-1%201M14%2010a4%204%200%2000-5.7%200l-3%203A4%204%200%200011%2018.7l1-1%22%2F%3E%3C%2Fsvg%3E"); }
+  #toTop { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M12%2020V5M6%2011l6-6%206%206%22%2F%3E%3C%2Fsvg%3E"); }
+  #muteTab { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M4%209v6h4l5%204V5L8%209zM16.5%208.5a5%205%200%20010%207%22%2F%3E%3C%2Fsvg%3E"); }
+  #why { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M9.5%209.5a2.5%202.5%200%20114%202c-.9.6-1.5%201.1-1.5%202.2M12%2017h.01%22%2F%3E%3C%2Fsvg%3E"); }
+  #admin { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M4%2021v-7M4%2010V3M12%2021v-9M12%208V3M20%2021v-5M20%2012V3M1%2014h6M9%208h6M17%2016h6%22%2F%3E%3C%2Fsvg%3E"); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid.mt, .wide { margin-top: 6px; }
+  .grid { gap: 6px; }
+
+  /* header */
+  #admin, #reload { width: 32px; height: 32px; padding: 0; justify-content: center; }
+  #admin::before, #reload::before { width: 18px; height: 18px; }
+  .grid.three { grid-template-columns: 1fr 1fr 1fr; }
+  .grid.three button { padding: 7px 8px; gap: 6px; font-size: 12.5px; }
+
+  /* status card */
+  .sitepill { display: inline-flex; max-width: 100%; align-items: center; gap: 7px; padding: 3px 10px 3px 8px; border: 1px solid var(--line); border-radius: 99px; background: var(--card2); font-size: 12px; font-weight: 600; }
+  .sitepill::before { content: ""; flex: none; width: 13px; height: 13px; background: var(--dim); -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M3%2012h18M12%203c3%203%203%2015%200%2018M12%203c-3%203-3%2015%200%2018%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M3%2012h18M12%203c3%203%203%2015%200%2018M12%203c-3%203-3%2015%200%2018%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat; }
+  #siteName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #siteName:empty::before { content: "No website open"; color: var(--dim); font-weight: 400; }
+  #status { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; font-weight: 600; }
+  #status::before { content: ""; flex: none; width: 9px; height: 9px; margin-top: 6px; border-radius: 50%; background: var(--on); box-shadow: 0 0 8px var(--on); }
+  body[data-state="paused"] #status::before { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+  body[data-state="off"] #status::before { background: var(--off); box-shadow: 0 0 8px var(--off); }
+  #power { justify-content: center; gap: 10px; padding: 10px; border-color: transparent; background: var(--on); color: var(--onink); font-size: 15px; font-weight: 800; }
+  #power::before { background: var(--onink); width: 18px; height: 18px; }
+  #power:hover:not(:disabled) { border-color: transparent; filter: brightness(1.08); }
+  body[data-state="off"] #power { background: var(--card2); border-color: var(--line); color: var(--ink); }
+  body[data-state="off"] #power::before { background: var(--off); }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .stats div { display: flex; align-items: baseline; gap: 6px; color: var(--dim); font-size: 12px; }
+  .stats b { font-size: 19px; line-height: 1.2; color: var(--ink); }
+
+  /* privacy grade */
+  #gradeBox { margin-top: 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  #gradeBox summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  #gradeBox summary::-webkit-details-marker { display: none; }
+  #gradeBox summary::after { content: "›"; margin-left: auto; color: var(--dim); font-size: 18px; transition: transform .15s; }
+  #gradeBox[open] summary::after { transform: rotate(90deg); }
+  #gradeInfo { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+
+  /* VPN */
+  #gradeLine b:first-child { flex: none; }
+  .vpn { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M3%2012h18M12%203c3%203%203%2015%200%2018M12%203c-3%203-3%2015%200%2018%22%2F%3E%3C%2Fsvg%3E"); position: relative; margin-top: 8px; display: flex; align-items: center; gap: 8px; padding: 0 0 0 11px; border: 1px solid var(--line); border-radius: 11px; background: var(--card2); }
+  .vpn::before { background: var(--accent); }
+  #vpnPick { flex: 1; min-width: 0; padding: 7px 8px 7px 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+  #vpnPick option { background: var(--card2); color: var(--ink); }
+
+  /* tools and help */
+  details.tools { margin-top: 6px; padding-top: 7px; border-top: 1px solid var(--line); }
+  details.tools summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); font-weight: 700; }
+  details.tools summary::-webkit-details-marker { display: none; }
+  details.tools summary::after { content: "›"; font-size: 18px; letter-spacing: 0; line-height: 1; transition: transform .15s; }
+  details.tools[open] summary::after { transform: rotate(90deg); }
+  details.tools .grid { margin-top: 8px; }
+  details.tools button { margin-top: 0; font-size: 12px; padding: 8px 9px; }
+  #why { margin-top: 8px; background: color-mix(in srgb, var(--accent) 12%, var(--card2)); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  #why::before { background: var(--accent); }
+  #whyResult { max-height: 320px; overflow: auto; overflow-wrap: anywhere; font-size: 12px; }
+  #whyResult:not(:empty) { margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  #whyResult p { margin: 4px 0; }
+  #brand { margin: 6px 0 0; font-size: 11px; color: var(--dim); text-align: center; }
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--dim) 45%, transparent); border-radius: 8px; }
 </style>
 </head>
-<body>
-  <header><img id="logo" src="/icons/fox48.png" width="40" height="40" alt=""><h1>Neon Ad Blocker</h1></header>
-  <p id="siteName"></p>
-  <p id="status" role="status"></p>
-  <p id="count"></p>
-  <button id="power"></button>
-  <select id="vpnPick" aria-label="VPN server" style="width:100%;margin-top:8px;padding:9px;border-radius:10px;background:#111831;color:#eef3ff;border:1px solid #243056"></select>
-  <button id="site"></button>
-  <button id="zap">Hide something on this page</button>
-  <button id="undo">Undo last hide</button>
-  <button id="showAll">Show everything hidden here</button>
-  <button id="snooze">Pause for 10 minutes</button>
-  <button id="hour">Pause for 1 hour</button>
-  <button id="reload">Reload this page</button>
-  <details>
-    <summary style="margin-top:10px;cursor:pointer">Page and tab tools</summary>
-    <button id="overlays">Remove overlays</button>
-    <button id="mute">Mute noisy tabs</button>
-    <button id="dupes">Close duplicate tabs</button>
-    <button id="cleanLink">Copy clean page link</button>
-    <button id="toTop">Scroll to top</button>
-    <button id="muteTab">Mute or unmute this tab</button>
+<body data-state="on">
+  <header>
+    <img id="logo" src="/icons/fox48.png" width="36" height="36" alt="">
+    <h1>Neon Ad Blocker</h1>
+    <button id="reload" aria-label="Reload this page" title="Reload this page"></button>
+    <button id="admin" aria-label="Open admin area" title="Open admin area"></button>
+  </header>
+
+  <section class="card">
+    <div class="sitepill"><span id="siteName"></span></div>
+    <p id="status" role="status"></p>
+    <button id="power"></button>
+    <div class="stats">
+      <div><b id="blockedToday">0</b>blocked today</div>
+      <div><b id="closedToday">0</b>pop-ups closed</div>
+    </div>
+  </section>
+
+  <details id="gradeBox" style="display:none">
+    <summary id="gradeLine"></summary>
+    <div id="gradeInfo"></div>
   </details>
+
+  <label class="vpn"><select id="vpnPick" aria-label="VPN server"></select></label>
+
+  <section class="card">
+    <button id="site"></button>
+    <div class="grid mt"><button id="snooze">Pause 10 min</button><button id="hour">Pause 1 hour</button></div>
+    <div class="grid three mt">
+      <button id="zap" title="Pick something on the page to hide">Hide</button>
+      <button id="undo" title="Bring back the last thing you hid">Undo (0)</button>
+      <button id="showAll" title="Show everything you hid on this site">Unhide</button>
+    </div>
+    <details class="tools">
+    <summary>Page and tab tools</summary>
+    <div class="grid">
+      <button id="overlays">Remove overlays</button>
+      <button id="mute">Mute noisy tabs</button>
+      <button id="dupes">Close duplicates</button>
+      <button id="cleanLink">Copy clean link</button>
+      <button id="toTop">Scroll to top</button>
+      <button id="muteTab">Mute this tab</button>
+    </div>
+    </details>
+  </section>
+
   <button id="why">Why isn’t this site working?</button>
-  <div id="whyResult" role="status" style="max-height:320px;overflow:auto;overflow-wrap:anywhere;font-size:12px"></div>
-  <button id="admin">Open admin area</button>
-  <p id="brand" style="margin:12px 0 0;font-size:11px;color:#8a97c4;text-align:center"></p>
+  <div id="whyResult" role="status"></div>
+  <p id="brand"></p>
   <script src="/src/shared/errors.js"></script>
+  <script src="/src/shared/domains.js"></script>
+  <script src="/src/shared/companies.js"></script>
   <script src="/src/popup/popup.js"></script>
   <script src="/src/popup/diag.js"></script>
   <script src="/src/shared/vpn.js"></script>
